@@ -1,5 +1,6 @@
 import { acceptInvite, getUser, login, logout, onAuthChange, recoverPassword, refreshSession, requestPasswordRecovery } from '@netlify/identity';
-import { escapeHTML, formatCOP } from '../public/assets/ui.js';
+import { categoryIconMarkup, escapeHTML, formatCOP, loadCategoryIcons } from '../public/assets/ui.js';
+import { categoryIconOptions, categoryIconSvg, defaultCategoryIcon, maxCategoryIconBytes } from '../public/assets/catalogo-iconos.js';
 
 const element = id => document.getElementById(id);
 const field = (form, name) => form.elements.namedItem(name);
@@ -15,6 +16,11 @@ const inventoryCategory = element('inventory-category');
 const inventoryList = element('inventory-list');
 const editDialog = element('edit-dialog');
 const removeDialog = element('remove-dialog');
+const categoryList = element('category-list');
+const categoryForm = element('category-form');
+const iconDialog = element('category-icon-dialog');
+const iconForm = element('category-icon-form');
+const cancelIcon = element('cancel-category-icon');
 const selectAll = element('select-all');
 const selected = new Set();
 const blankCatalog = () => ({ categories: [], products: [] });
@@ -25,6 +31,8 @@ let uploadBusy = false;
 let editing = [];
 let removing;
 let identityAction;
+let publishedIconCategories = [];
+let editingCategory;
 
 class ApiError extends Error {
   constructor(status, message) {
@@ -72,7 +80,7 @@ function showAccess(mode, message, tone) {
   workspace.hidden = true;
   access.hidden = false;
   if (mode !== 'password') identityAction = undefined;
-  for (const dialog of [editDialog, removeDialog]) if (dialog.open) dialog.close();
+  for (const dialog of [editDialog, removeDialog, iconDialog]) if (dialog.open) dialog.close();
   element('access-title').textContent = mode === 'recovery' ? 'Recuperar contraseña' : mode === 'password' ? 'Establecer contraseña' : 'Administración del catálogo';
   element('access-description').textContent = mode === 'recovery' ? 'Ingresa el correo de tu cuenta autorizada.' : mode === 'password'
     ? 'Elige una contraseña nueva para tu cuenta.' : 'Ingresa con tu cuenta autorizada para gestionar las fotos y los precios.';
@@ -89,6 +97,7 @@ async function openWorkspace() {
   workspace.hidden = false;
   element('session-info').textContent = email || 'Sesión de administración activa';
   await refreshCatalog();
+  if (!element('categories').hidden) await loadPublishedIconCategories();
 }
 
 function handleSubmit(form, callback) {
@@ -171,7 +180,10 @@ function clearWorkspace() {
   queue = [];
   inventoryList.replaceChildren();
   element('upload-queue').replaceChildren();
-  element('category-list').replaceChildren();
+  categoryList.replaceChildren();
+  publishedIconCategories = [];
+  categoryForm.reset();
+  createIconPicker();
   uploadForm.reset();
   showAccess('login');
 }
@@ -190,6 +202,7 @@ for (const button of document.querySelectorAll('[data-section]')) {
       else tab.removeAttribute('aria-current');
       element(tab.dataset.section).hidden = !current;
     }
+    if (button.dataset.section === 'categories') loadPublishedIconCategories();
   };
 }
 
@@ -205,6 +218,31 @@ function showSizes() {
   uploadSize.disabled = !category || uploadBusy;
 }
 
+function renderCategoryList() {
+  const rows = new Map(catalog.categories.map(category => [category.id, category]));
+  for (const category of publishedIconCategories) if (!rows.has(category.id)) rows.set(category.id, category);
+  categoryList.innerHTML = [...rows.values()].map(category => `<li>
+    <span class="icon-swatch">${categoryIconMarkup(category)}</span>
+    <div><strong>${escapeHTML(category.name)}</strong><small>${escapeHTML(category.sizes.map(size => size.name).join(' · '))}</small></div>
+    <button class="button secondary" type="button" data-edit-icon="${escapeHTML(category.id)}" aria-label="Editar icono de ${escapeHTML(category.name)}">Editar icono</button>
+  </li>`).join('');
+  loadCategoryIcons(categoryList);
+}
+
+async function loadPublishedIconCategories() {
+  try {
+    const categories = await api('admin/category-icons');
+    if (workspace.hidden) return;
+    if (categories.length || publishedIconCategories.length) {
+      publishedIconCategories = categories;
+      renderCategoryList();
+    }
+    notice('category-list-feedback');
+  } catch (error) {
+    notice('category-list-feedback', error.message, 'error');
+  }
+}
+
 async function refreshCatalog() {
   try {
     catalog = await api('catalog');
@@ -215,7 +253,7 @@ async function refreshCatalog() {
     setOptions(element('size-category'), catalog.categories);
     showSizes();
     renderInventory();
-    element('category-list').innerHTML = catalog.categories.map(category => `<li><strong>${escapeHTML(category.name)}</strong><small>${escapeHTML(category.sizes.map(size => size.name).join(' · '))}</small></li>`).join('');
+    renderCategoryList();
     element('workspace-error').hidden = true;
     element('sections').hidden = false;
   } catch (error) {
@@ -404,11 +442,93 @@ handleSubmit(element('remove-form'), async () => {
   } catch (error) { notice('remove-feedback', error.message, 'error'); }
 });
 
-handleSubmit(element('category-form'), async form => {
-  const sizes = field(form, 'sizes').value.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+function setupIconPicker(form, getCategory) {
+  const picker = form.querySelector('[data-icon-picker]');
+  picker.append(element('category-icon-picker').content.cloneNode(true));
+  const select = field(form, 'icon');
+  const file = field(form, 'iconFile');
+  const preview = picker.querySelector('[data-icon-preview]');
+  const creating = form === categoryForm;
+  select.append(new Option(creating ? 'Automático según el nombre' : 'Icono actual · elige uno nuevo', creating ? 'automatic' : ''),
+    ...categoryIconOptions.map(([key, name]) => new Option(name, key)), new Option('Subir icono personalizado', 'custom'));
+  let previewUrl;
+
+  function render() {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = undefined;
+    const custom = select.value === 'custom';
+    file.closest('label').hidden = !custom;
+    file.disabled = !custom;
+    file.required = custom;
+    const chosenFile = custom ? file.files[0] : null;
+    const badFile = chosenFile && (!chosenFile.size || chosenFile.size > maxCategoryIconBytes || !/\.(jpe?g|png|webp)$/i.test(chosenFile.name));
+    file.setCustomValidity(badFile ? 'Elige un icono JPG, PNG o WebP de hasta 2 MB.' : '');
+    if (chosenFile && !badFile) {
+      previewUrl = URL.createObjectURL(chosenFile);
+      preview.innerHTML = `<img src="${previewUrl}" alt="">`;
+    } else if (!select.value && getCategory()) {
+      preview.innerHTML = categoryIconMarkup(getCategory());
+      loadCategoryIcons(preview);
+    } else {
+      const preset = select.value === 'automatic' ? defaultCategoryIcon(getCategory()) : select.value;
+      preview.innerHTML = categoryIconSvg(preset);
+    }
+  }
+
+  select.onchange = render;
+  file.onchange = () => { render(); file.reportValidity(); };
+  if (creating) field(form, 'name').addEventListener('input', () => { if (select.value === 'automatic') render(); });
+  render();
+  return render;
+}
+
+const createIconPicker = setupIconPicker(categoryForm, () => ({ name: field(categoryForm, 'name').value }));
+const editIconPicker = setupIconPicker(iconForm, () => editingCategory);
+const saveIconButton = iconForm.querySelector('button:not([type="button"])');
+
+categoryList.onclick = event => {
+  const button = event.target.closest('[data-edit-icon]');
+  if (!button) return;
+  const id = button.dataset.editIcon;
+  editingCategory = catalog.categories.find(category => category.id === id) || publishedIconCategories.find(category => category.id === id);
+  if (!editingCategory) return;
+  element('category-icon-context').textContent = editingCategory.name;
+  iconForm.reset();
+  notice('category-icon-feedback');
+  editIconPicker();
+  iconDialog.showModal();
+};
+
+cancelIcon.onclick = () => { if (!saveIconButton.disabled) iconDialog.close(); };
+iconDialog.oncancel = event => { if (saveIconButton.disabled) event.preventDefault(); };
+iconDialog.onclose = () => {
+  editingCategory = undefined;
+  iconForm.reset();
+  editIconPicker();
+};
+
+handleSubmit(iconForm, async form => {
+  const id = editingCategory.id;
+  cancelIcon.disabled = true;
+  notice('category-icon-feedback');
   try {
-    await api('admin/categories', { method: 'POST', body: { name: field(form, 'name').value, description: field(form, 'description').value, sizes } });
+    await api(`admin/category-icons/${encodeURIComponent(id)}`, { method: 'PUT', body: new FormData(form) });
+    iconDialog.close();
+    renderCategoryList();
+    categoryList.querySelector(`[data-edit-icon="${CSS.escape(id)}"]`)?.focus();
+    notice('categories-feedback', 'Icono guardado.', 'success');
+  } catch (error) { notice('category-icon-feedback', error.message, 'error'); }
+  finally { cancelIcon.disabled = false; }
+});
+
+handleSubmit(categoryForm, async form => {
+  const body = new FormData(form);
+  body.delete('sizes');
+  for (const size of field(form, 'sizes').value.split(/\r?\n/).map(value => value.trim()).filter(Boolean)) body.append('sizes', size);
+  try {
+    await api('admin/categories', { method: 'POST', body });
     form.reset();
+    createIconPicker();
     await refreshCatalog();
     notice('categories-feedback', 'Categoría creada.', 'success');
   } catch (error) { notice('categories-feedback', error.message, 'error'); }

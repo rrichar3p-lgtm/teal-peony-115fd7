@@ -106,13 +106,14 @@
         <section id="categories" class="panel" aria-labelledby="categories-title" hidden>
           <p class="eyebrow">Organización</p>
           <h2 id="categories-title">Categorías y medidas</h2>
-          <p class="muted">Crea una categoría o agrega una medida o tipo a una existente.</p>
+          <p class="muted">Crea categorías, personaliza sus iconos o agrega medidas y tipos.</p>
           <div class="category-layout">
             <form id="category-form" class="stack inset" method="post">
               <h3>Nueva categoría</h3>
               <label>Nombre<input name="name" maxlength="80" placeholder="Ej. Protectores" required></label>
               <label>Descripción <small>(opcional)</small><input name="description" maxlength="160"></label>
               <label>Medidas o tipos <small>Una opción por línea</small><textarea name="sizes" rows="3" maxlength="1420" placeholder="1.40 m&#10;1.60 m" required></textarea></label>
+              <div data-icon-picker></div>
               <button class="button primary">Crear categoría</button>
             </form>
             <form id="size-form" class="stack inset" method="post">
@@ -123,12 +124,31 @@
             </form>
           </div>
           <p class="notice" id="categories-feedback" aria-live="polite" hidden></p>
+          <p class="notice" id="category-list-feedback" aria-live="polite" hidden></p>
           <ul id="category-list" class="category-list" aria-label="Categorías actuales"></ul>
         </section>
       </div>
     </div>
   </main>
 
+  <template id="category-icon-picker">
+    <div class="icon-picker">
+      <span class="icon-swatch" data-icon-preview aria-hidden="true"></span>
+      <label>Icono de categoría<select name="icon" required></select></label>
+      <label class="icon-file" hidden>Archivo del icono <small>JPG, PNG o WebP, máximo 2 MB.</small>
+        <input name="iconFile" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" disabled>
+      </label>
+    </div>
+  </template>
+  <dialog id="category-icon-dialog" aria-labelledby="category-icon-title">
+    <form id="category-icon-form" class="stack" method="post">
+      <h2 id="category-icon-title">Editar icono</h2>
+      <p id="category-icon-context" class="muted"></p>
+      <div data-icon-picker></div>
+      <p id="category-icon-feedback" class="notice error" aria-live="polite" hidden></p>
+      <div class="dialog-actions"><button class="button secondary" id="cancel-category-icon" type="button">Cancelar</button><button class="button primary">Guardar icono</button></div>
+    </form>
+  </dialog>
   <dialog id="edit-dialog" aria-labelledby="edit-title">
     <form id="edit-form" class="stack" method="post">
       <h2 id="edit-title">Editar precios</h2>

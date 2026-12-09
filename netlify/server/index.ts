@@ -1,4 +1,4 @@
-import { getStore } from '@netlify/blobs';
+import { getDeployStore, getStore } from '@netlify/blobs';
 import { getDatabase } from '@netlify/database';
 import { verifyRequestOrigin } from '@netlify/identity';
 import type { Context } from '@netlify/server';
@@ -6,6 +6,7 @@ import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/netlify-db';
 import sharp from 'sharp';
 import { categories, products, sizes } from '../../db/schema.ts';
+import { categoryIconSvg, hasCategoryIcon, maxCategoryIconBytes } from '../../public/assets/catalogo-iconos.js';
 
 const connect = () => drizzle({ client: getDatabase() });
 let databaseClient: ReturnType<typeof connect> | undefined;
@@ -16,6 +17,11 @@ const productId = /^(?:sabana-\d{2}|[\da-f-]{36})$/;
 const publicCatalogUrl = 'https://duquehogardistribuidora.netlify.app/api/catalog';
 const active = isNull(products.deletedAt);
 const imageStore = (name: string) => getStore({ name, consistency: 'strong' });
+const categoryIconStoreName = 'catalog-category-icons';
+const isLive = (context: Context) => context.deploy.context === 'production' && context.deploy.published;
+const categoryIconStore = (context: Context) => isLive(context) ? imageStore(categoryIconStoreName) :
+  getDeployStore({ name: categoryIconStoreName, deployID: context.deploy.id, consistency: 'strong' });
+const isCategoryId = (id: string) => /^[0-7]$/.test(id) || uuid.test(id);
 
 class HttpError extends Error {
   status: number;
@@ -143,10 +149,14 @@ async function catalog() {
   };
 }
 
-async function previewCatalog() {
+async function readPublishedCatalog(): Promise<Awaited<ReturnType<typeof catalog>>> {
   const response = await fetch(publicCatalogUrl, { redirect: 'error', signal: AbortSignal.timeout(10000) });
   if (!response.ok) throw new HttpError(503, 'No pudimos cargar el catálogo público en la vista previa.');
-  const productCatalog: Awaited<ReturnType<typeof catalog>> = await response.json();
+  return response.json();
+}
+
+async function previewCatalog() {
+  const productCatalog = await readPublishedCatalog();
   return {
     ...productCatalog,
     products: productCatalog.products.map(product => ({
@@ -167,8 +177,63 @@ async function photo(id: string) {
   } });
 }
 
-async function addCategory(request: Request) {
-  const data = await readJson(request);
+async function categoryIconInput(request: Request) {
+  const contentType = request.headers.get('content-type');
+  if (!contentType?.startsWith('multipart/form-data;')) return readJson(request);
+  const body = await boundedBody(request, maxCategoryIconBytes + 32 * 1024);
+  const form = await new Response(new Uint8Array(body), { headers: { 'Content-Type': contentType } }).formData().catch(() => null);
+  if (!form) throw new HttpError(400, 'La carga del icono no tiene un formato válido.');
+  return { name: form.get('name'), description: form.get('description'), sizes: form.getAll('sizes'),
+    icon: form.get('icon'), iconFile: form.get('iconFile') };
+}
+
+async function renderCategoryIcon(selection: unknown, file: unknown, allowAutomatic = false) {
+  if (allowAutomatic && (selection == null || selection === 'automatic')) return null;
+  if (selection !== 'custom') {
+    if (typeof selection !== 'string' || !hasCategoryIcon(selection)) {
+      throw new HttpError(400, 'Selecciona un icono de la lista.');
+    }
+    return sharp(Buffer.from(categoryIconSvg(selection, { color: '#78b7ff', size: 192 }))).webp({ lossless: true }).toBuffer();
+  }
+  if (!(file instanceof File) || !file.size || file.size > maxCategoryIconBytes) {
+    throw new HttpError(400, 'Selecciona un icono JPG, PNG o WebP de hasta 2 MB.');
+  }
+  try {
+    const source = sharp(Buffer.from(await file.arrayBuffer()), { limitInputPixels: 16_000_000 });
+    const { format } = await source.metadata();
+    if (!format || !['jpeg', 'png', 'webp'].includes(format)) throw new TypeError();
+    return await source.rotate().resize(192, 192, { fit: 'contain', background: '#00000000' }).webp({ quality: 86 }).toBuffer();
+  } catch {
+    throw new HttpError(415, 'No pudimos abrir el icono. Usa JPG, PNG o WebP de hasta 16 megapíxeles.');
+  }
+}
+
+function saveCategoryIcon(context: Context, id: string, image: Buffer) {
+  return categoryIconStore(context).set(id, new Blob([new Uint8Array(image)], { type: 'image/webp' }));
+}
+
+async function categoryIcon(context: Context, id: string) {
+  const stream = await categoryIconStore(context).get(id, { type: 'stream' }) ??
+    (isLive(context) ? null : await imageStore(categoryIconStoreName).get(id, { type: 'stream' }));
+  return new Response(stream, { status: stream ? 200 : 204, headers: {
+    ...(stream ? { 'Content-Type': 'image/webp' } : {}), 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+  } });
+}
+
+async function updateCategoryIcon(request: Request, context: Context, id: string) {
+  const [localCategory] = await db().select({ id: categories.id }).from(categories).where(eq(categories.id, id));
+  if (!localCategory && (context.deploy.context !== 'deploy-preview' ||
+    !(await readPublishedCatalog()).categories.some(category => category.id === id))) {
+    throw new HttpError(404, 'La categoría seleccionada no existe.');
+  }
+  const data = await categoryIconInput(request);
+  const image = await renderCategoryIcon(data.icon, data.iconFile);
+  if (image) await saveCategoryIcon(context, id, image);
+  return json({ id });
+}
+
+async function addCategory(request: Request, context: Context) {
+  const data = await categoryIconInput(request);
   const name = label(data.name, 'categoría', 80);
   const description = label(data.description ?? '', 'descripción', 160, true);
   if (!Array.isArray(data.sizes) || !data.sizes.length || data.sizes.length > 20) {
@@ -180,10 +245,20 @@ async function addCategory(request: Request) {
     const id = crypto.randomUUID();
     return { id, route: id, categoryId, name, position };
   });
-  await db().transaction(async transaction => {
-    await transaction.insert(categories).values({ id: categoryId, name, description });
-    await transaction.insert(sizes).values(newSizes);
-  });
+  const image = await renderCategoryIcon(data.icon, data.iconFile, true);
+  if (image) await saveCategoryIcon(context, categoryId, image);
+  try {
+    await db().transaction(async transaction => {
+      await transaction.insert(categories).values({ id: categoryId, name, description });
+      await transaction.insert(sizes).values(newSizes);
+    });
+  } catch (error) {
+    if (image) {
+      const saved = await db().select({ id: categories.id }).from(categories).where(eq(categories.id, categoryId)).catch(() => null);
+      if (saved && !saved.length) await categoryIconStore(context).delete(categoryId).catch(() => {});
+    }
+    throw error;
+  }
   return json({ id: categoryId }, 201);
 }
 
@@ -286,10 +361,17 @@ export default async function handler(request: Request, context: Context) {
     if (method === 'GET' && photoId && uuid.test(photoId)) {
       return await photo(photoId);
     }
+    const iconId = pathname.match(/^\/api\/catalog\/category-icons\/([^/]+)$/)?.[1];
+    if (method === 'GET' && iconId && isCategoryId(iconId)) return await categoryIcon(context, iconId);
     if (pathname.startsWith('/api/admin/')) {
       const user = await requireAdmin(request, context);
       if (method === 'GET' && pathname === '/api/admin/session') return json(user);
-      if (method === 'POST' && pathname === '/api/admin/categories') return await addCategory(request);
+      if (method === 'POST' && pathname === '/api/admin/categories') return await addCategory(request, context);
+      if (method === 'GET' && pathname === '/api/admin/category-icons') {
+        return json(context.deploy.context === 'deploy-preview' ? (await readPublishedCatalog()).categories : []);
+      }
+      const categoryId = pathname.match(/^\/api\/admin\/category-icons\/([^/]+)$/)?.[1];
+      if (method === 'PUT' && categoryId && isCategoryId(categoryId)) return await updateCategoryIcon(request, context, categoryId);
       if (method === 'POST' && pathname === '/api/admin/sizes') return await addSize(request);
       if (method === 'PATCH' && pathname === '/api/admin/prices') return await updatePrices(request);
       const match = pathname.match(/^\/api\/admin\/products\/([^/]+)$/);

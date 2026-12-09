@@ -56,7 +56,13 @@ input[type=checkbox]{width:1.2rem;height:1.2rem;margin:0;flex:none;accent-color:
 .category-layout{display:grid;gap:1rem;grid-template-columns:minmax(0,1fr)}
 .inset{background:#f6f8fc;border:1px solid var(--line);border-radius:.85rem;padding:1rem;align-content:start}
 .category-list{margin-top:1.15rem}.category-list li{border-top:1px solid var(--line);padding:.6rem .1rem .2rem;overflow-wrap:anywhere}.category-list small{display:block;margin-top:.2rem}
+.category-list li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.75rem;padding:.7rem 0}
+.icon-swatch{display:grid;place-items:center;align-self:center;width:2.8rem;height:2.8rem;border-radius:.75rem;background:#061b40;color:#78b7ff}
+.icon-swatch :is(svg,img){width:1.65rem;height:1.65rem;object-fit:contain}
+.icon-picker{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.7rem;align-items:end}
+.icon-picker .icon-file{grid-column:1/-1}.icon-file input{padding:.3rem}
+.category-list .button{font-size:.82rem;padding-inline:.6rem}
 dialog{width:min(calc(100% - 1.5rem),28rem);max-height:calc(100dvh - 1.5rem);padding:1.15rem;border:1px solid var(--line);border-radius:1rem;color:var(--ink);box-shadow:0 16px 60px #06122d45}
 dialog::backdrop{background:#06122daa}dialog .muted{margin:0}.dialog-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.4rem}
 @media(min-width:40rem){.category-layout{grid-template-columns:repeat(2,minmax(0,1fr))}.inventory-list li{grid-template-columns:minmax(0,1fr) auto;align-items:center}.item-actions{padding-left:0}.item-main{grid-template-columns:2.6rem 3.5rem minmax(0,1fr)}.stack>.button{justify-self:start}.access .stack>.button,.inset .button{justify-self:stretch}.tabs button{padding-inline:.65rem}}
-@media(max-width:23rem){.shell{width:calc(100% - 1.25rem)}.fields{grid-template-columns:minmax(0,1fr)}.selection-bar{align-items:stretch;flex-direction:column}}
+@media(max-width:23rem){.shell{width:calc(100% - 1.25rem)}.fields{grid-template-columns:minmax(0,1fr)}.selection-bar{align-items:stretch;flex-direction:column}.category-list li{grid-template-columns:auto minmax(0,1fr)}.category-list .button{grid-column:2;justify-self:start}}

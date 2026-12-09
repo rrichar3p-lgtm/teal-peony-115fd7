@@ -8,6 +8,7 @@ const navigation = document.querySelector('#navlinks');
 const photoDialog = document.querySelector('#photoDialog');
 const largePhoto = document.querySelector('#largePhoto');
 const genericIcon = '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12h8m-4-4v8"/>';
+const orderWhatsApp = 'https://wa.me/573143741101';
 let catalog;
 
 menu.onclick = () => {
@@ -36,21 +37,32 @@ function showCategory(category) {
 
 function showProducts(category, size) {
   hero.hidden = true;
-  const items = catalog.products.filter(product => product.sizeId === size.id);
+  const earlierSizes = new Set(category.sizes.slice(0, category.sizes.indexOf(size)).map(item => item.id));
+  const items = [];
+  let earlierCount = 0;
+  for (const product of catalog.products) {
+    if (product.sizeId === size.id) items.push(product);
+    else if (earlierSizes.has(product.sizeId)) earlierCount += 1;
+  }
   const heading = `<a class="back" href="#categoria/${encodeURIComponent(category.id)}">‹ Volver a ${escapeHTML(category.name)}</a><div class="intro"><div class="eyebrow">${escapeHTML(category.name)}</div><h2>${escapeHTML(size.name)}</h2></div>`;
   if (!items.length) {
     view.innerHTML = heading + '<div class="empty"><strong>Sin referencias disponibles</strong><p>Pronto encontrarás nuevos diseños para esta categoría.</p></div>';
   } else {
-    view.innerHTML = heading + `<p class="gallery-count">${items.length} ${items.length === 1 ? 'diseño' : 'diseños'} · Precios en pesos colombianos (COP)</p><div class="gallery">${items.map((product, index) => {
-      const title = escapeHTML(product.title);
-      return `<article class="product-card"><button class="product-photo" data-index="${index}" type="button" aria-label="Ampliar ${title}"><img src="${escapeHTML(product.image)}" alt="${title}" loading="${index < 4 ? 'eager' : 'lazy'}" decoding="async" width="960" height="1280"></button><div class="product-info"><h3>${title}</h3><div class="price-line"><span>Al detal</span><strong>${formatCOP(product.retail)}</strong></div><div class="price-line wholesale"><span>Al mayor</span><strong>${formatCOP(product.wholesale)}</strong></div></div></article>`;
+    const designs = items.map((product, index) => {
+      const number = String(earlierCount + index + 1).padStart(2, '0');
+      return { product, number, title: `Diseño ${number}` };
+    });
+    view.innerHTML = heading + `<p class="gallery-count">${items.length} ${items.length === 1 ? 'diseño' : 'diseños'} · Precios en pesos colombianos (COP)</p><div class="gallery">${designs.map(({ product, number, title }, index) => {
+      const message = `Hola, quiero pedir este producto:\nCategoría: ${category.name}\nMedida: ${size.name}\nDiseño: ${number}`;
+      const orderUrl = `${orderWhatsApp}?text=${encodeURIComponent(message)}`;
+      return `<article class="product-card"><button class="product-photo" data-index="${index}" type="button" aria-label="Ampliar ${title}"><img src="${escapeHTML(product.image)}" alt="${title}" loading="${index < 4 ? 'eager' : 'lazy'}" decoding="async" width="960" height="1280"></button><div class="product-info"><h3>${title}</h3><div class="price-line"><span>Al detal</span><strong>${formatCOP(product.retail)}</strong></div><div class="price-line wholesale"><span>Al mayor</span><strong>${formatCOP(product.wholesale)}</strong></div><a class="product-order" href="${orderUrl}" target="_blank" rel="noopener" aria-label="Pedir por WhatsApp: ${title}">Pedir por WhatsApp</a></div></article>`;
     }).join('')}</div>`;
     for (const button of view.querySelectorAll('[data-index]')) {
       button.onclick = () => {
-        const product = items[Number(button.dataset.index)];
+        const { product, title } = designs[Number(button.dataset.index)];
         largePhoto.src = product.image;
-        largePhoto.alt = `${category.name} · ${size.name} · ${product.title}`;
-        document.querySelector('#photoCaption').textContent = `${product.title} · Detal ${formatCOP(product.retail)} · Mayor ${formatCOP(product.wholesale)}`;
+        largePhoto.alt = `${category.name} · ${size.name} · ${title}`;
+        document.querySelector('#photoCaption').textContent = `${title} · Detal ${formatCOP(product.retail)} · Mayor ${formatCOP(product.wholesale)}`;
         photoDialog.showModal();
       };
     }
@@ -75,7 +87,7 @@ function route() {
 async function loadCatalog() {
   view.innerHTML = '<p class="gallery-count" role="status">Cargando catálogo…</p>';
   try {
-    const response = await fetch('/api/catalog', { cache: 'no-store' });
+    const response = await fetch('/api/catalog', { cache: 'no-store', headers: { 'X-Catalog-View': 'public' } });
     if (!response.ok) throw new Error();
     catalog = await response.json();
     route();

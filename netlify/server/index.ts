@@ -13,6 +13,7 @@ const db = () => databaseClient ??= connect();
 const maxImageBytes = 10 * 1024 * 1024;
 const uuid = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/;
 const productId = /^(?:sabana-\d{2}|[\da-f-]{36})$/;
+const publicCatalogUrl = 'https://duquehogardistribuidora.netlify.app/api/catalog';
 const active = isNull(products.deletedAt);
 const imageStore = (name: string) => getStore({ name, consistency: 'strong' });
 
@@ -142,6 +143,19 @@ async function catalog() {
   };
 }
 
+async function previewCatalog() {
+  const response = await fetch(publicCatalogUrl, { redirect: 'error', signal: AbortSignal.timeout(10000) });
+  if (!response.ok) throw new HttpError(503, 'No pudimos cargar el catálogo público en la vista previa.');
+  const productCatalog: Awaited<ReturnType<typeof catalog>> = await response.json();
+  return {
+    ...productCatalog,
+    products: productCatalog.products.map(product => ({
+      ...product,
+      image: new URL(product.image, publicCatalogUrl).href,
+    })),
+  };
+}
+
 async function photo(id: string) {
   const [product] = await db().select({ key: products.imageKey, store: products.imageStore })
     .from(products).where(and(eq(products.id, id), active));
@@ -262,7 +276,12 @@ export default async function handler(request: Request, context: Context) {
   const { pathname } = new URL(request.url);
   const { method } = request;
   try {
-    if (pathname === '/api/catalog' && method === 'GET') return json(await catalog());
+    if (pathname === '/api/catalog' && method === 'GET') {
+      if (request.headers.get('X-Catalog-View') === 'public' && context.deploy.context === 'deploy-preview') {
+        return json(await previewCatalog());
+      }
+      return json(await catalog());
+    }
     const photoId = pathname.match(/^\/api\/catalog\/photos\/([^/]+)$/)?.[1];
     if (method === 'GET' && photoId && uuid.test(photoId)) {
       return await photo(photoId);

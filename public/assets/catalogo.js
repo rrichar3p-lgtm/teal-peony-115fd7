@@ -1,5 +1,4 @@
-import { categoryIcons } from './catalogo-iconos.js';
-import { escapeHTML, formatCOP } from './ui.js';
+import { categoryIconMarkup, escapeHTML, formatCOP, loadCategoryIcons } from './ui.js';
 
 const view = document.querySelector('#view');
 const hero = document.querySelector('.hero');
@@ -7,7 +6,6 @@ const menu = document.querySelector('#menu');
 const navigation = document.querySelector('#navlinks');
 const photoDialog = document.querySelector('#photoDialog');
 const largePhoto = document.querySelector('#largePhoto');
-const genericIcon = '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12h8m-4-4v8"/>';
 const orderWhatsApp = 'https://wa.me/573143741101';
 let catalog;
 
@@ -25,7 +23,8 @@ photoDialog.addEventListener('close', () => largePhoto.removeAttribute('src'));
 function home() {
   hero.hidden = false;
   view.innerHTML = `<div class="intro"><div class="eyebrow">Explora</div><h2>Categorías destacadas</h2><p>Encuentra rápido lo que necesitas para tu hogar o tu negocio.</p></div><div class="cards">${catalog.categories.map(category => `
-    <a class="category" href="#categoria/${encodeURIComponent(category.id)}"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${categoryIcons[Number(category.id)] || genericIcon}</svg></span><h3>${escapeHTML(category.name)}</h3><p>${escapeHTML(category.description)}</p><span class="arrow" aria-hidden="true">›</span></a>`).join('')}</div>`;
+    <a class="category" href="#categoria/${encodeURIComponent(category.id)}"><span class="icon">${categoryIconMarkup(category)}</span><h3>${escapeHTML(category.name)}</h3><p>${escapeHTML(category.description)}</p><span class="arrow" aria-hidden="true">›</span></a>`).join('')}</div>`;
+  loadCategoryIcons(view);
 }
 
 function showCategory(category) {

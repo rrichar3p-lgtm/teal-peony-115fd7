@@ -1,4 +1,5 @@
 import { categoryIconMarkup, escapeHTML, formatCOP, loadCategoryIcons } from './ui.js';
+import { scrollToCatalogTop, startWhatsAppGroup } from './whatsapp-group.js';
 
 const view = document.querySelector('#view');
 const hero = document.querySelector('.hero');
@@ -31,7 +32,7 @@ function showCategory(category) {
   hero.hidden = true;
   view.innerHTML = `<a class="back" href="#categorias">‹ Todas las categorías</a><div class="intro"><div class="eyebrow">Catálogo</div><h2>${escapeHTML(category.name)}</h2><p>${escapeHTML(category.description)}</p></div><div class="cards">${category.sizes.map(size => `
     <a class="sub" href="#producto/${encodeURIComponent(category.id)}/${encodeURIComponent(size.route)}">${escapeHTML(size.name)}<span>›</span></a>`).join('')}</div>`;
-  window.scrollTo(0, 0);
+  scrollToCatalogTop();
 }
 
 function showProducts(category, size) {
@@ -66,7 +67,7 @@ function showProducts(category, size) {
       };
     }
   }
-  window.scrollTo(0, 0);
+  scrollToCatalogTop();
 }
 
 function route() {
@@ -79,7 +80,7 @@ function route() {
   else {
     home();
     if (page === 'categorias') requestAnimationFrame(() => document.querySelector('#categorias').scrollIntoView());
-    else if (page === 'inicio') window.scrollTo(0, 0);
+    else if (page === 'inicio') scrollToCatalogTop();
   }
 }
 
@@ -101,4 +102,5 @@ if (callback.has('invite_token') || callback.has('recovery_token')) location.rep
 else {
   window.addEventListener('hashchange', route);
   loadCatalog();
+  startWhatsAppGroup();
 }

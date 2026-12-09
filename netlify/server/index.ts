@@ -7,6 +7,7 @@ import { drizzle } from 'drizzle-orm/netlify-db';
 import sharp from 'sharp';
 import { categories, products, sizes } from '../../db/schema.ts';
 import { categoryIconSvg, hasCategoryIcon, maxCategoryIconBytes } from '../../public/assets/catalogo-iconos.js';
+import { whatsappInvitation } from '../../public/assets/whatsapp-invitation.js';
 
 const connect = () => drizzle({ client: getDatabase() });
 let databaseClient: ReturnType<typeof connect> | undefined;
@@ -21,6 +22,10 @@ const categoryIconStoreName = 'catalog-category-icons';
 const isLive = (context: Context) => context.deploy.context === 'production' && context.deploy.published;
 const categoryIconStore = (context: Context) => isLive(context) ? imageStore(categoryIconStoreName) :
   getDeployStore({ name: categoryIconStoreName, deployID: context.deploy.id, consistency: 'strong' });
+const whatsappGroupStoreName = 'catalog-whatsapp-group';
+const whatsappGroupStore = (context: Context) => isLive(context) ? imageStore(whatsappGroupStoreName) :
+  getDeployStore({ name: whatsappGroupStoreName, deployID: context.deploy.id, consistency: 'strong' });
+const defaultWhatsAppGroup = { invite: 'https://chat.whatsapp.com/LF0RVDoeBpTF0dOMkGaLYs', enabled: true };
 const isCategoryId = (id: string) => /^[0-7]$/.test(id) || uuid.test(id);
 
 class HttpError extends Error {
@@ -114,6 +119,24 @@ async function readJson(request: Request) {
   } catch {
     throw new HttpError(400, 'La solicitud no es válida.');
   }
+}
+
+async function readWhatsAppGroup(context: Context) {
+  const settings = await whatsappGroupStore(context).get('settings', { type: 'json' });
+  if (settings === null) return defaultWhatsAppGroup;
+  const invite = whatsappInvitation(settings?.invite);
+  if (!invite || typeof settings?.enabled !== 'boolean') throw new HttpError(503, 'No pudimos cargar la configuración del grupo.');
+  return { invite, enabled: settings.enabled };
+}
+
+async function saveWhatsAppGroup(request: Request, context: Context) {
+  const data = await readJson(request);
+  const invite = whatsappInvitation(data.invite);
+  if (!invite) throw new HttpError(400, 'Ingresa un enlace de invitación válido de chat.whatsapp.com.');
+  if (typeof data.enabled !== 'boolean') throw new HttpError(400, 'Indica si los botones deben mostrarse.');
+  const settings = { invite, enabled: data.enabled };
+  await whatsappGroupStore(context).setJSON('settings', settings);
+  return json(settings);
 }
 
 function label(value: unknown, field: string, max: number, optional = false) {
@@ -357,6 +380,10 @@ export default async function handler(request: Request, context: Context) {
       }
       return json(await catalog());
     }
+    if (pathname === '/api/catalog/whatsapp-group' && method === 'GET') {
+      const settings = await readWhatsAppGroup(context);
+      return json(settings.enabled ? settings : { enabled: false });
+    }
     const photoId = pathname.match(/^\/api\/catalog\/photos\/([^/]+)$/)?.[1];
     if (method === 'GET' && photoId && uuid.test(photoId)) {
       return await photo(photoId);
@@ -366,6 +393,10 @@ export default async function handler(request: Request, context: Context) {
     if (pathname.startsWith('/api/admin/')) {
       const user = await requireAdmin(request, context);
       if (method === 'GET' && pathname === '/api/admin/session') return json(user);
+      if (pathname === '/api/admin/whatsapp-group') {
+        if (method === 'GET') return json(await readWhatsAppGroup(context));
+        if (method === 'PUT') return await saveWhatsAppGroup(request, context);
+      }
       if (method === 'POST' && pathname === '/api/admin/categories') return await addCategory(request, context);
       if (method === 'GET' && pathname === '/api/admin/category-icons') {
         return json(context.deploy.context === 'deploy-preview' ? (await readPublishedCatalog()).categories : []);

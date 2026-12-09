@@ -56,6 +56,7 @@
         <button type="button" data-section="upload" aria-controls="upload" aria-current="page">Subir fotos</button>
         <button type="button" data-section="inventory" aria-controls="inventory">Inventario</button>
         <button type="button" data-section="categories" aria-controls="categories">Categorías</button>
+        <button type="button" data-section="whatsapp-group" aria-controls="whatsapp-group">Grupo de WhatsApp</button>
       </nav>
       <div id="workspace-error" class="notice error" hidden>
         <p id="workspace-error-text" role="status"></p>
@@ -128,6 +129,22 @@
           <ul id="category-list" class="category-list" aria-label="Categorías actuales"></ul>
         </section>
       </div>
+      <section id="whatsapp-group" class="panel" aria-labelledby="whatsapp-group-title" hidden>
+        <h2 id="whatsapp-group-title">Grupo de WhatsApp</h2>
+        <p class="muted">Administra los dos botones de invitación del catálogo. Los botones de compra no cambian.</p>
+        <p class="notice" id="whatsapp-feedback" role="status" hidden></p>
+        <button type="button" class="button secondary" id="reload-whatsapp" hidden>Reintentar</button>
+        <form id="whatsapp-form" class="stack inset" method="post" hidden>
+          <label>Enlace de invitación
+            <input type="url" name="invite" placeholder="https://chat.whatsapp.com/…" maxlength="512" autocomplete="off" required>
+          </label>
+          <label class="whatsapp-toggle"><input type="checkbox" name="enabled"> Mostrar los dos botones en el catálogo</label>
+          <div class="whatsapp-actions">
+            <button type="button" class="button secondary" id="test-whatsapp">Probar enlace</button>
+            <button type="submit" class="button primary">Guardar cambios</button>
+          </div>
+        </form>
+      </section>
     </div>
   </main>
 

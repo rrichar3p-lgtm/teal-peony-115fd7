@@ -1,6 +1,7 @@
 import { acceptInvite, getUser, login, logout, onAuthChange, recoverPassword, refreshSession, requestPasswordRecovery } from '@netlify/identity';
 import { categoryIconMarkup, escapeHTML, formatCOP, loadCategoryIcons } from '../public/assets/ui.js';
 import { categoryIconOptions, categoryIconSvg, defaultCategoryIcon, maxCategoryIconBytes } from '../public/assets/catalogo-iconos.js';
+import { whatsappInvitation } from '../public/assets/whatsapp-invitation.js';
 
 const element = id => document.getElementById(id);
 const field = (form, name) => form.elements.namedItem(name);
@@ -18,6 +19,10 @@ const editDialog = element('edit-dialog');
 const removeDialog = element('remove-dialog');
 const categoryList = element('category-list');
 const categoryForm = element('category-form');
+const whatsappForm = element('whatsapp-form');
+const whatsappInvite = field(whatsappForm, 'invite');
+const whatsappEnabled = field(whatsappForm, 'enabled');
+const reloadWhatsApp = element('reload-whatsapp');
 const iconDialog = element('category-icon-dialog');
 const iconForm = element('category-icon-form');
 const cancelIcon = element('cancel-category-icon');
@@ -33,6 +38,7 @@ let removing;
 let identityAction;
 let publishedIconCategories = [];
 let editingCategory;
+let whatsappLoad;
 
 class ApiError extends Error {
   constructor(status, message) {
@@ -96,6 +102,7 @@ async function openWorkspace() {
   access.hidden = true;
   workspace.hidden = false;
   element('session-info').textContent = email || 'Sesión de administración activa';
+  if (!element('whatsapp-group').hidden) loadWhatsAppGroup();
   await refreshCatalog();
   if (!element('categories').hidden) await loadPublishedIconCategories();
 }
@@ -183,6 +190,9 @@ function clearWorkspace() {
   categoryList.replaceChildren();
   publishedIconCategories = [];
   categoryForm.reset();
+  whatsappForm.reset();
+  whatsappForm.hidden = true;
+  whatsappInvite.setCustomValidity('');
   createIconPicker();
   uploadForm.reset();
   showAccess('login');
@@ -203,8 +213,53 @@ for (const button of document.querySelectorAll('[data-section]')) {
       element(tab.dataset.section).hidden = !current;
     }
     if (button.dataset.section === 'categories') loadPublishedIconCategories();
+    if (button.dataset.section === 'whatsapp-group' && whatsappForm.hidden) loadWhatsAppGroup();
   };
 }
+
+function loadWhatsAppGroup() {
+  if (whatsappLoad) return whatsappLoad;
+  reloadWhatsApp.hidden = true;
+  notice('whatsapp-feedback', 'Cargando configuración…');
+  whatsappLoad = api('admin/whatsapp-group').then(settings => {
+    if (workspace.hidden) return;
+    whatsappInvite.value = settings.invite;
+    whatsappEnabled.checked = settings.enabled;
+    whatsappForm.hidden = false;
+    notice('whatsapp-feedback');
+  }).catch(error => {
+    notice('whatsapp-feedback', error.message, 'error');
+    reloadWhatsApp.hidden = false;
+  }).finally(() => { whatsappLoad = undefined; });
+  return whatsappLoad;
+}
+
+function readWhatsAppInvite() {
+  const invite = whatsappInvitation(whatsappInvite.value);
+  whatsappInvite.setCustomValidity(invite ? '' : 'Ingresa un enlace de invitación válido de chat.whatsapp.com.');
+  return whatsappInvite.reportValidity() ? invite : null;
+}
+
+reloadWhatsApp.onclick = loadWhatsAppGroup;
+whatsappInvite.oninput = () => whatsappInvite.setCustomValidity('');
+element('test-whatsapp').onclick = () => {
+  const invite = readWhatsAppInvite();
+  if (invite) window.open(invite, '_blank', 'noopener,noreferrer');
+};
+
+handleSubmit(whatsappForm, async () => {
+  const invite = readWhatsAppInvite();
+  if (!invite) return;
+  const enabled = whatsappEnabled.checked;
+  notice('whatsapp-feedback', 'Guardando cambios…');
+  try {
+    await api('admin/whatsapp-group', { method: 'PUT', body: { invite, enabled } });
+    notice('whatsapp-feedback', enabled ? 'Enlace guardado. Los dos botones del catálogo están activos.' :
+      'Cambios guardados. Los dos botones están desactivados.', 'success');
+  } catch (error) {
+    notice('whatsapp-feedback', error.message, 'error');
+  }
+});
 
 function setOptions(select, items, empty = 'Selecciona…') {
   const before = select.value;

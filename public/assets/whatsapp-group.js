@@ -1,33 +1,22 @@
 import { whatsappInvitation } from './whatsapp-invitation.js';
 
-const catalogScroll = document.querySelector('#catalog-scroll');
 const intro = document.querySelector('#whatsapp-group-intro');
-const dock = document.querySelector('#whatsapp-group-dock');
+const floatingLink = document.querySelector('#whatsapp-group-floating');
 const links = document.querySelectorAll('[data-whatsapp-group]');
-const activeClass = 'with-whatsapp-group';
 let refreshing = false;
 
 export function scrollToCatalogTop() {
-  const scrollTarget = document.body.classList.contains(activeClass) ? catalogScroll : window;
-  scrollTarget.scrollTo(0, 0);
+  window.scrollTo(0, 0);
 }
 
 function displayInvitation(invite) {
-  const wasActive = !dock.hidden;
   const active = Boolean(invite);
   for (const link of links) {
     if (invite) link.href = invite;
     else link.removeAttribute('href');
   }
-  if (wasActive === active) return;
-
-  const top = wasActive ? catalogScroll.scrollTop : window.scrollY;
-  intro.hidden = dock.hidden = !active;
-  document.body.classList.toggle(activeClass, active);
-  if (active) catalogScroll.tabIndex = 0;
-  else catalogScroll.removeAttribute('tabindex');
-  const scrollTarget = active ? catalogScroll : window;
-  scrollTarget.scrollTo({ top, behavior: 'instant' });
+  intro.hidden = floatingLink.hidden = !active;
+  document.documentElement.classList.toggle('with-whatsapp-group', active);
 }
 
 async function refreshInvitation() {

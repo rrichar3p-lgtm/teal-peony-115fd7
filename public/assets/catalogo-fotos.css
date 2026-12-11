@@ -1,17 +1,17 @@
 .photo-selection {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1.14fr) minmax(max-content, 1fr) minmax(max-content, .8fr);
   align-items: center;
-  column-gap: clamp(4px, 1.4vw, 14px);
-  padding: 4px clamp(6px, 1.7vw, 14px);
-  margin-bottom: 14px;
-  border: 1px solid #e0e5ed;
-  border-radius: 14px;
+  padding: clamp(4px, .92vw, 11px) clamp(6px, 1.5vw, 18px);
+  margin-bottom: 8px;
+  border: 1px solid #e5e8ed;
+  border-radius: clamp(13px, 1.75vw, 21px);
   background: #fff;
-  color: #071a38;
-  box-shadow: 0 3px 8px #10254413;
-  font-size: clamp(.66rem, 2.75vw, .95rem);
-  letter-spacing: -.025em;
+  color: #0a163d;
+  box-shadow: 0 3px 9px #10254414;
+  font-family: "Aptos", "Segoe UI", system-ui, sans-serif;
+  font-size: clamp(.66rem, .32rem + 1.8vw, 1.45rem);
+  letter-spacing: -.03em;
   line-height: 1.15;
   font-weight: 800;
 }
@@ -24,10 +24,17 @@
   cursor: pointer;
 }
 
-.photo-select-all { gap: clamp(4px, 1.4vw, 10px); }
-.photo-deselect { justify-content: center; border: 0; border-left: 1px solid #d6dde7; background: transparent; color: #1260c5; padding: 0 2px; font-weight: inherit; }
-.photo-deselect:disabled { color: #627084; cursor: default; }
-.photo-selection-count { white-space: nowrap; border-radius: 9px; background: #d6e9fc; padding: 8px clamp(5px, 1.5vw, 14px); }
+.photo-select-all { gap: clamp(4px, 1.7vw, 20px); padding: 0 3px; }
+.photo-select-all .photo-check-mark { width: clamp(17px, 3.2vw, 38px); height: clamp(17px, 3.2vw, 38px); border-radius: clamp(4px, .65vw, 8px); }
+.photo-deselect { justify-content: center; border: 0; border-inline: 1px solid #cbd2dd; background: transparent; color: #172c4f; padding: 0 clamp(5px, 1vw, 12px); font-weight: inherit; }
+.photo-deselect:disabled { color: #49566b; cursor: default; }
+.photo-selection-count { justify-self: end; margin-inline-start: clamp(4px, 1.4vw, 16px); white-space: nowrap; border-radius: clamp(8px, 1.1vw, 14px); background: #d6eafa; padding: clamp(7px, 1vw, 12px) clamp(4px, 1.5vw, 18px); }
+
+@media (max-width: 359px) {
+  .photo-selection { font-size: .635rem; }
+  .photo-select-all { padding: 0; }
+  .photo-deselect, .photo-selection-count { padding-inline: 4px; }
+}
 
 .product-media { position: relative; }
 

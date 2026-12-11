@@ -15,6 +15,7 @@ const originalIcons = ['sabanas', 'cortinas', 'cobijas', 'almohadas', 'edredones
 const normalize = text => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').trim().toLowerCase();
 const namedIcons = new Map(Object.entries(icons).map(([key, [name]]) => [normalize(name), key]));
 namedIcons.set('peluches', 'peluches');
+namedIcons.set('protector de colchon', 'sabanas');
 
 export const categoryIconOptions = Object.entries(icons).map(([key, [name]]) => [key, name]);
 export const maxCategoryIconBytes = 2 * 1024 * 1024;

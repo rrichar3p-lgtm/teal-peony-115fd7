@@ -12,8 +12,8 @@ export function escapeHTML(value) {
   })[character]);
 }
 
-export function categoryIconMarkup(category) {
-  return `${categoryIconSvg(defaultCategoryIcon(category))}<img data-category-icon="/api/catalog/category-icons/${encodeURIComponent(category.id)}" width="27" height="27" alt="" hidden>`;
+export function categoryIconMarkup(category, fallback = categoryIconSvg(defaultCategoryIcon(category))) {
+  return `${fallback}<img data-category-icon="/api/catalog/category-icons/${encodeURIComponent(category.id)}" width="27" height="27" alt="" hidden>`;
 }
 
 export function loadCategoryIcons(container) {

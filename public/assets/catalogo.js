@@ -1,5 +1,6 @@
 import { escapeHTML, formatCOP } from './ui.js';
 import { categoryLink, categoryMeasuresLink, indexCatalog, renderCatalogHome, sizeLink } from './catalogo-inicio.js';
+import { photoSelectionControls, startPhotoSelection } from './catalogo-fotos.js';
 import { scrollToCatalogTop, startWhatsAppGroup } from './whatsapp-group.js';
 
 const view = document.querySelector('#view');
@@ -9,6 +10,7 @@ const navigation = document.querySelector('#navlinks');
 const photoDialog = document.querySelector('#photoDialog');
 const largePhoto = document.querySelector('#largePhoto');
 const orderWhatsApp = 'https://wa.me/573143741101';
+const photoSelection = startPhotoSelection();
 let catalog;
 let groups;
 let disposeHome;
@@ -75,11 +77,12 @@ function renderProducts(container, category, size, designs) {
     container.innerHTML = '<div class="empty"><strong>Sin referencias disponibles</strong><p>Pronto encontrarás nuevos diseños para esta categoría.</p></div>';
     return;
   }
-  container.innerHTML = `<p class="gallery-count">${designs.length} ${designs.length === 1 ? 'diseño' : 'diseños'} · Precios en pesos colombianos (COP)</p><div class="gallery">${designs.map(({ product, number, title }, index) => {
+  container.innerHTML = `<p class="gallery-count">${designs.length} ${designs.length === 1 ? 'diseño' : 'diseños'} · Precios en pesos colombianos (COP)</p>${photoSelectionControls}<div class="gallery">${designs.map(({ product, number, title }, index) => {
     const message = `Hola, quiero pedir este producto:\nCategoría: ${category.name}\nMedida: ${size.name}\nDiseño: ${number}`;
     const orderUrl = `${orderWhatsApp}?text=${encodeURIComponent(message)}`;
-    return `<article class="product-card"><button class="product-photo" data-index="${index}" type="button" aria-label="Ampliar ${title}"><img src="${escapeHTML(product.image)}" alt="${title}" loading="${index < 4 ? 'eager' : 'lazy'}" decoding="async" width="960" height="1280"></button><div class="product-info"><h3>${title}</h3><div class="price-line"><span>Al detal</span><strong>${formatCOP(product.retail)}</strong></div><div class="price-line wholesale"><span>Al mayor</span><strong>${formatCOP(product.wholesale)}</strong></div><a class="product-order" href="${orderUrl}" target="_blank" rel="noopener" aria-label="Pedir por WhatsApp: ${title}">Pedir por WhatsApp</a></div></article>`;
+    return `<article class="product-card"><div class="product-media"><button class="product-photo" data-index="${index}" type="button" aria-label="Ampliar ${title}"><img src="${escapeHTML(product.image)}" alt="${title}" loading="${index < 4 ? 'eager' : 'lazy'}" decoding="async" width="960" height="1280"></button><label class="photo-select"><input class="photo-check" type="checkbox" aria-label="Seleccionar fotografía: ${title}"><span aria-hidden="true"></span></label></div><div class="product-info"><h3>${title}</h3><div class="price-line"><span>Al detal</span><strong>${formatCOP(product.retail)}</strong></div><div class="price-line wholesale"><span>Al mayor</span><strong>${formatCOP(product.wholesale)}</strong></div><a class="product-order" href="${orderUrl}" target="_blank" rel="noopener" aria-label="Pedir por WhatsApp: ${title}">Pedir por WhatsApp</a></div></article>`;
   }).join('')}</div>`;
+  photoSelection.connect(container, designs.map(({ product }) => product));
   for (const button of container.querySelectorAll('[data-index]')) {
     button.onclick = () => {
       const { product, title } = designs[Number(button.dataset.index)];
@@ -93,6 +96,7 @@ function renderProducts(container, category, size, designs) {
 
 function route() {
   if (!catalog) return;
+  photoSelection.reset();
   const [page, categoryId, sizeId, productId] = location.hash.slice(1).split('/');
   const category = catalog.categories.find(item => encodeURIComponent(item.id) === categoryId);
   const size = category?.sizes.find(item => encodeURIComponent(item.route) === sizeId);

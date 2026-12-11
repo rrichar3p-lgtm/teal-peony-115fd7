@@ -2,7 +2,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "bundle:admin": "esbuild src/admin.js --bundle --platform=browser --format=esm --minify --outfile=public/assets/admin.js"
+    "bundle:admin": "esbuild src/admin.js --bundle --platform=browser --format=esm --minify --outfile=public/assets/admin.js",
+    "bundle:catalog-zip": "esbuild src/catalogo-fotos-zip.js --bundle --platform=browser --format=esm --minify --outfile=public/assets/catalogo-fotos-zip.js"
   },
   "dependencies": {
     "@netlify/blobs": "11.1.12",
@@ -10,6 +11,7 @@
     "@netlify/identity": "2.0.1",
     "@netlify/server": "0.1.6",
     "drizzle-orm": "1.0.0-beta.22",
+    "fflate": "0.8.2",
     "sharp": "0.35.6"
   },
   "devDependencies": {

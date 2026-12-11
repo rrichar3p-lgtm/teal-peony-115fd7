@@ -1,5 +1,5 @@
 [build]
-  command = "npm run bundle:admin"
+  command = "npm run bundle:admin && npm run bundle:catalog-zip"
   publish = "public"
 
 [build.environment]

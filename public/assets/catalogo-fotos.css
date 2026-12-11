@@ -1,0 +1,119 @@
+.photo-selection {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: clamp(4px, 1.4vw, 14px);
+  padding: 4px clamp(6px, 1.7vw, 14px);
+  margin-bottom: 14px;
+  border: 1px solid #e0e5ed;
+  border-radius: 14px;
+  background: #fff;
+  color: #071a38;
+  box-shadow: 0 3px 8px #10254413;
+  font-size: clamp(.66rem, 2.75vw, .95rem);
+  letter-spacing: -.025em;
+  line-height: 1.15;
+  font-weight: 800;
+}
+
+.photo-select-all, .photo-deselect {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.photo-select-all { gap: clamp(4px, 1.4vw, 10px); }
+.photo-deselect { justify-content: center; border: 0; border-left: 1px solid #d6dde7; background: transparent; color: #1260c5; padding: 0 2px; font-weight: inherit; }
+.photo-deselect:disabled { color: #627084; cursor: default; }
+.photo-selection-count { white-space: nowrap; border-radius: 9px; background: #d6e9fc; padding: 8px clamp(5px, 1.5vw, 14px); }
+
+.product-media { position: relative; }
+
+.photo-select {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: start end;
+  padding: 4px;
+  cursor: pointer;
+}
+
+.photo-check { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; }
+
+.photo-check + span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 19px;
+  height: 19px;
+  border: 2px solid #071a38;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.photo-select .photo-check + span {
+  width: clamp(25px, 6.7vw, 32px);
+  height: clamp(25px, 6.7vw, 32px);
+  border-radius: 7px;
+  box-shadow: 0 0 0 3px #fff, 0 2px 8px 2px #071a3833;
+}
+
+.photo-check:checked + span, .photo-check:indeterminate + span { background: #087443; border-color: #087443; }
+.photo-check:checked + span::after { content: ''; width: 45%; height: 25%; border: solid white; border-width: 0 0 3px 3px; transform: translateY(-1px) rotate(-45deg); }
+.photo-check:indeterminate + span::after { content: ''; width: 50%; height: 2px; background: white; }
+.photo-check:focus-visible + span, .photo-selection button:focus-visible, .photo-actions button:focus-visible { outline: 2px solid #1767cf; outline-offset: 4px; }
+
+.photo-actions {
+  position: fixed;
+  z-index: 9;
+  inset: auto 0 0;
+  border: 1px solid #e0e5ed;
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+  background: #f6f8fb;
+  color: #071a38;
+  box-shadow: 0 -4px 16px #10254413;
+  padding: 10px max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+
+.photo-actions-inner { max-width: 750px; margin: auto; }
+.photo-actions-status { margin: 0 0 7px; color: #334663; font-size: .8rem; line-height: 1.3; }
+.photo-actions-status:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+.photo-actions-buttons { display: grid; grid-template-columns: minmax(0, 5.4fr) minmax(0, 7fr); gap: 8px; }
+
+.photo-actions button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(4px, 2vw, 14px);
+  min-height: 48px;
+  padding: 6px clamp(5px, 2vw, 16px);
+  border: 1px solid #a6b1c1;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font-size: clamp(.69rem, 2.9vw, 1rem);
+  line-height: 1.22;
+  font-weight: 800;
+}
+
+.photo-actions button :is(svg, img) { flex: none; width: clamp(17px, 5vw, 24px); height: auto; }
+.photo-actions .photo-download { gap: clamp(3px, 1.2vw, 8px); font-size: clamp(.65rem, 2.75vw, 1rem); }
+.photo-actions .photo-share { border-color: #087443; background: #087443; color: #fff; }
+.photo-actions button[aria-disabled="true"] { cursor: wait; opacity: .7; }
+
+html.has-photo-selection { scroll-padding-bottom: calc(var(--photo-bar-height, 68px) + 8px); }
+html.has-photo-selection.with-whatsapp-group { scroll-padding-bottom: calc(var(--photo-bar-height, 68px) + 64px); }
+html.has-photo-selection body { padding-bottom: var(--photo-bar-height, 68px); }
+html.has-photo-selection .whatsapp-group-floating { bottom: calc(var(--photo-bar-height, 68px) + 8px); }
+
+@media (forced-colors: active) {
+  .photo-check:checked + span, .photo-check:indeterminate + span { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  .photo-check:checked + span::after { border-color: currentColor; }
+  .photo-check:indeterminate + span::after { background: currentColor; }
+}

@@ -185,8 +185,25 @@ async function previewCatalog() {
     products: productCatalog.products.map(product => ({
       ...product,
       image: new URL(product.image, publicCatalogUrl).href,
+      originalImage: product.image.startsWith('/api/catalog/photos/')
+        ? `/api/catalog/preview-photos/${product.id}`
+        : product.image,
     })),
   };
+}
+
+async function previewPhoto(id: string) {
+  const response = await fetch(new URL(`/api/catalog/photos/${id}`, publicCatalogUrl), {
+    redirect: 'error', signal: AbortSignal.timeout(15000),
+  });
+  const type = response.headers.get('Content-Type');
+  if (!response.ok || !type?.startsWith('image/')) {
+    await response.body?.cancel();
+    throw new HttpError(response.status === 404 ? 404 : 503, 'La fotografía no está disponible.');
+  }
+  return new Response(response.body, { headers: {
+    'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=300',
+  } });
 }
 
 async function photo(id: string) {
@@ -383,6 +400,10 @@ export default async function handler(request: Request, context: Context) {
     if (pathname === '/api/catalog/whatsapp-group' && method === 'GET') {
       const settings = await readWhatsAppGroup(context);
       return json(settings.enabled ? settings : { enabled: false });
+    }
+    const previewPhotoId = pathname.match(/^\/api\/catalog\/preview-photos\/([^/]+)$/)?.[1];
+    if (method === 'GET' && context.deploy.context === 'deploy-preview' && previewPhotoId && uuid.test(previewPhotoId)) {
+      return await previewPhoto(previewPhotoId);
     }
     const photoId = pathname.match(/^\/api\/catalog\/photos\/([^/]+)$/)?.[1];
     if (method === 'GET' && photoId && uuid.test(photoId)) {
